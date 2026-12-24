@@ -16,7 +16,7 @@ GoRouter buildAppRouter({required VoidCallback onToggleTheme}) {
       GoRoute(
         path: '/market',
         builder: (context, state) => BlocProvider(
-          create: (_) => getIt<MarketBloc>()..add(const MarketLoaded()),
+          create: (_) => getIt<MarketBloc>()..add(const MarketLoaded(count: 10000)),
           child: MarketBoardPage(onToggleTheme: onToggleTheme),
         ),
       ),
@@ -24,11 +24,9 @@ GoRouter buildAppRouter({required VoidCallback onToggleTheme}) {
         path: '/order/:symbol',
         builder: (context, state) {
           final symbol = state.pathParameters['symbol'] ?? 'BID';
-          final initialQuote =
-              state.extra is StockQuote ? state.extra! as StockQuote : null;
+          final initialQuote = state.extra is StockQuote ? state.extra! as StockQuote : null;
           return BlocProvider(
-            create: (_) => getIt<OrderBloc>()
-              ..add(OrderStarted(symbol: symbol, initialQuote: initialQuote)),
+            create: (_) => getIt<OrderBloc>()..add(OrderStarted(symbol: symbol, initialQuote: initialQuote)),
             child: OrderScreen(symbol: symbol),
           );
         },
