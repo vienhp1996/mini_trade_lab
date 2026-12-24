@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mini_trade_lab/core/network/app_failure.dart';
 import 'package:mini_trade_lab/features/market/domain/entities/stock_quote.dart';
@@ -126,13 +127,41 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
     MarketExchangeFilterChanged event,
     Emitter<MarketState> emit,
   ) {
-    emit(state.copyWith(exchangeFilter: event.exchange));
+    final nextState = state.copyWith(exchangeFilter: event.exchange);
+    if (kDebugMode) {
+      if (nextState == state) {
+        debugPrint(
+          '[Equatable][MarketBloc] SKIP emit '
+          '(exchangeFilter="${event.exchange}" trùng state cũ)',
+        );
+      } else {
+        debugPrint(
+          '[Equatable][MarketBloc] EMIT state mới '
+          '(exchangeFilter: "${state.exchangeFilter}" -> "${event.exchange}")',
+        );
+      }
+    }
+    emit(nextState);
   }
 
   void _onSearchChanged(
     MarketSearchChanged event,
     Emitter<MarketState> emit,
   ) {
-    emit(state.copyWith(searchQuery: event.query));
+    final nextState = state.copyWith(searchQuery: event.query);
+    if (kDebugMode) {
+      if (nextState == state) {
+        debugPrint(
+          '[Equatable][MarketBloc] SKIP emit '
+          '(searchQuery="${event.query}" trùng state cũ)',
+        );
+      } else {
+        debugPrint(
+          '[Equatable][MarketBloc] EMIT state mới '
+          '(searchQuery: "${state.searchQuery}" -> "${event.query}")',
+        );
+      }
+    }
+    emit(nextState);
   }
 }

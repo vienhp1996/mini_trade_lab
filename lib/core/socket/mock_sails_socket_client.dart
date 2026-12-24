@@ -82,6 +82,7 @@ class MockSailsSocketClient implements TradeSocketClient {
   final _eventController = StreamController<Map<String, dynamic>>.broadcast();
 
   final Map<String, _SeedInstrument> _instruments = {};
+  final Map<String, Map<String, dynamic>> _lastInstrumentPayloads = {};
   final Set<String> _serverSubscribedTopics = {};
 
   SocketConnectionState _state = SocketConnectionState.disconnected;
@@ -230,10 +231,12 @@ class MockSailsSocketClient implements TradeSocketClient {
       final symbol = topic.substring(2);
       final inst = _instruments[symbol];
       if (inst != null) {
+        final payload = _buildInstrumentPayload(inst);
+        _lastInstrumentPayloads[symbol] = payload;
         _eventController.add({
           't': topic,
           'a': 'snapshot',
-          'd': _buildInstrumentPayload(inst),
+          'd': payload,
         });
       }
     } else if (topic.startsWith('o10:')) {
@@ -257,13 +260,29 @@ class MockSailsSocketClient implements TradeSocketClient {
 
     final topic = marketTopics[_random.nextInt(marketTopics.length)];
     if (topic.startsWith('i:')) {
-      final inst = _instruments[topic.substring(2)];
+      final symbol = topic.substring(2);
+      final inst = _instruments[symbol];
       if (inst == null) return;
+
+      // Giả lập ~30% tick trùng dữ liệu cũ (heartbeat / snapshot lặp từ datafeed thật)
+      // để dễ quan sát Equatable chặn rebuild thừa trên log console.
+      final previous = _lastInstrumentPayloads[symbol];
+      if (previous != null && _random.nextDouble() < 0.3) {
+        _eventController.add({
+          't': topic,
+          'a': 'tick',
+          'd': Map<String, dynamic>.from(previous),
+        });
+        return;
+      }
+
       _mutateInstrumentPrice(inst);
+      final payload = _buildInstrumentPayload(inst);
+      _lastInstrumentPayloads[symbol] = payload;
       _eventController.add({
         't': topic,
         'a': 'tick',
-        'd': _buildInstrumentPayload(inst),
+        'd': payload,
       });
     } else if (topic.startsWith('o10:')) {
       final inst = _instruments[topic.substring(4)];

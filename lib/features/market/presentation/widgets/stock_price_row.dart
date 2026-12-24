@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:decimal/decimal.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mini_trade_lab/core/theme/stock_color_extension.dart';
@@ -35,6 +36,9 @@ class _StockPriceRowState extends State<StockPriceRow> {
   StreamSubscription<StockQuote>? _sub;
   Color? _flashColor;
   Timer? _flashTimer;
+  int _receivedCount = 0;
+  int _skippedCount = 0;
+  int _rebuiltCount = 0;
 
   @override
   void initState() {
@@ -49,6 +53,9 @@ class _StockPriceRowState extends State<StockPriceRow> {
     if (oldWidget.initialQuote.symbol != widget.initialQuote.symbol) {
       _unsubscribe(oldWidget.initialQuote.symbol);
       _quote = widget.initialQuote;
+      _receivedCount = 0;
+      _skippedCount = 0;
+      _rebuiltCount = 0;
       _subscribe(widget.initialQuote.symbol);
     }
   }
@@ -56,6 +63,51 @@ class _StockPriceRowState extends State<StockPriceRow> {
   void _subscribe(String symbol) {
     _sub = widget.repository.watchQuote(symbol).listen((next) {
       if (!mounted) return;
+      _receivedCount++;
+
+      // Nhờ StockQuote extends Equatable, `==` so sánh giá trị toàn bộ props.
+      if (next == _quote) {
+        _skippedCount++;
+        if (kDebugMode) {
+          debugPrint(
+            '[Equatable][StockPriceRow][${next.symbol}] SKIP rebuild '
+            '(trùng toàn bộ props) | skip=$_skippedCount rebuild=$_rebuiltCount total=$_receivedCount '
+            '| giá=${next.matchPrice} KL=${next.totalVolume}',
+          );
+        }
+        return;
+      }
+
+      _rebuiltCount++;
+      if (kDebugMode) {
+        final diffs = <String>[];
+        if (next.matchPrice != _quote.matchPrice) {
+          diffs.add('matchPrice:${_quote.matchPrice}->${next.matchPrice}');
+        }
+        if (next.changePercent != _quote.changePercent) {
+          diffs.add('change%:${_quote.changePercent}->${next.changePercent}');
+        }
+        if (next.totalVolume != _quote.totalVolume) {
+          diffs.add('totalVol:${_quote.totalVolume}->${next.totalVolume}');
+        }
+        final hiddenDiffs = <String>[];
+        if (next.bestBidPrice != _quote.bestBidPrice ||
+            next.bestBidVolume != _quote.bestBidVolume) {
+          hiddenDiffs.add('bestBid');
+        }
+        if (next.bestAskPrice != _quote.bestAskPrice ||
+            next.bestAskVolume != _quote.bestAskVolume) {
+          hiddenDiffs.add('bestAsk');
+        }
+        final reason = diffs.isNotEmpty
+            ? diffs.join(', ')
+            : 'chỉ đổi field ẩn trên dòng này (${hiddenDiffs.join(', ')})';
+        debugPrint(
+          '[Equatable][StockPriceRow][${next.symbol}] REBUILD '
+          '($reason) | skip=$_skippedCount rebuild=$_rebuiltCount total=$_receivedCount',
+        );
+      }
+
       final prevPrice = _quote.matchPrice;
       final palette = context.stockColors;
 

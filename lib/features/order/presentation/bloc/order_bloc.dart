@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:decimal/decimal.dart';
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mini_trade_lab/core/network/app_failure.dart';
 import 'package:mini_trade_lab/features/market/domain/entities/stock_quote.dart';
@@ -201,7 +202,21 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
   }
 
   void _onQuoteTick(_QuoteTickReceived event, Emitter<OrderState> emit) {
-    emit(state.copyWith(quote: event.quote));
+    final nextState = state.copyWith(quote: event.quote);
+    if (kDebugMode) {
+      if (nextState == state) {
+        debugPrint(
+          '[Equatable][OrderBloc][${event.quote.symbol}] SKIP emit '
+          '(quote trùng state cũ: giá=${event.quote.matchPrice} KL=${event.quote.totalVolume})',
+        );
+      } else {
+        debugPrint(
+          '[Equatable][OrderBloc][${event.quote.symbol}] EMIT quote mới '
+          '(giá=${event.quote.matchPrice} KL=${event.quote.totalVolume})',
+        );
+      }
+    }
+    emit(nextState);
   }
 
   void _onOrderBook(_OrderBookReceived event, Emitter<OrderState> emit) {
