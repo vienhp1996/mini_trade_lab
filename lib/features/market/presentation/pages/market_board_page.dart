@@ -66,6 +66,12 @@ class _MarketBoardPageState extends State<MarketBoardPage> {
       appBar: AppBar(
         title: const Text('Mini Trade Lab'),
         actions: [
+          // Mở màn Lab so sánh Isolate.run vs Main Isolate (5s).
+          IconButton(
+            tooltip: 'So sánh Isolate.run (5s)',
+            icon: const Icon(Icons.memory),
+            onPressed: () => context.push('/isolate-demo'),
+          ),
           // Nút đổi tốc độ bắn tick 25 <-> 50 tick/giây để stress-test DevTools.
           IconButton(
             tooltip: 'Đổi tốc độ tick (25 / 50 tick/s)',
