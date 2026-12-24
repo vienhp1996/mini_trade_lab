@@ -72,10 +72,7 @@ final class OrderSubmitRequested extends OrderEvent {
 
 /// Bước 2: Người dùng nhập PIN/OTP xác nhận lệnh.
 final class OrderOtpConfirmed extends OrderEvent {
-  const OrderOtpConfirmed({
-    required this.otpCode,
-    required this.isSaveVerify,
-  });
+  const OrderOtpConfirmed({required this.otpCode, required this.isSaveVerify});
 
   final String otpCode;
   final bool isSaveVerify;
@@ -88,7 +85,14 @@ final class OrderOtpCancelled extends OrderEvent {
   const OrderOtpCancelled();
 }
 
-enum OrderSubmitStatus { idle, validating, awaitingOtp, submitting, success, error }
+enum OrderSubmitStatus {
+  idle,
+  validating,
+  awaitingOtp,
+  submitting,
+  success,
+  error,
+}
 
 class OrderState extends Equatable {
   const OrderState({
@@ -132,25 +136,28 @@ class OrderState extends Equatable {
       orders: orders ?? this.orders,
       buyingPower: buyingPower ?? this.buyingPower,
       submitStatus: submitStatus ?? this.submitStatus,
-      pendingCommand: clearPending ? null : (pendingCommand ?? this.pendingCommand),
-      pendingPrecheck:
-          clearPending ? null : (pendingPrecheck ?? this.pendingPrecheck),
+      pendingCommand: clearPending
+          ? null
+          : (pendingCommand ?? this.pendingCommand),
+      pendingPrecheck: clearPending
+          ? null
+          : (pendingPrecheck ?? this.pendingPrecheck),
       message: message,
     );
   }
 
   @override
   List<Object?> get props => [
-        symbol,
-        quote,
-        orderBook,
-        orders,
-        buyingPower,
-        submitStatus,
-        pendingCommand,
-        pendingPrecheck,
-        message,
-      ];
+    symbol,
+    quote,
+    orderBook,
+    orders,
+    buyingPower,
+    submitStatus,
+    pendingCommand,
+    pendingPrecheck,
+    message,
+  ];
 }
 
 /// BLoC đặt lệnh 2 bước (`Precheck -> OTP/PIN -> Confirm`) + Sổ lệnh 10 bước realtime.
@@ -161,10 +168,10 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     required this._validator,
     Decimal? initialBuyingPower,
   }) : super(
-          OrderState(
-            buyingPower: initialBuyingPower ?? Decimal.fromInt(200000000),
-          ),
-        ) {
+         OrderState(
+           buyingPower: initialBuyingPower ?? Decimal.fromInt(200000000),
+         ),
+       ) {
     on<OrderStarted>(_onStarted);
     on<_QuoteTickReceived>(_onQuoteTick);
     on<_OrderBookReceived>(_onOrderBook);
@@ -196,26 +203,13 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     _bookSub = _orderRepository
         .watchOrderBook(event.symbol)
         .listen((levels) => add(_OrderBookReceived(levels)));
-    _orderUpdateSub = _orderRepository
-        .watchOrderUpdates()
-        .listen((record) => add(_OrderStatusUpdated(record)));
+    _orderUpdateSub = _orderRepository.watchOrderUpdates().listen(
+      (record) => add(_OrderStatusUpdated(record)),
+    );
   }
 
   void _onQuoteTick(_QuoteTickReceived event, Emitter<OrderState> emit) {
     final nextState = state.copyWith(quote: event.quote);
-    if (kDebugMode) {
-      if (nextState == state) {
-        debugPrint(
-          '[Equatable][OrderBloc][${event.quote.symbol}] SKIP emit '
-          '(quote trùng state cũ: giá=${event.quote.matchPrice} KL=${event.quote.totalVolume})',
-        );
-      } else {
-        debugPrint(
-          '[Equatable][OrderBloc][${event.quote.symbol}] EMIT quote mới '
-          '(giá=${event.quote.matchPrice} KL=${event.quote.totalVolume})',
-        );
-      }
-    }
     emit(nextState);
   }
 
@@ -239,20 +233,28 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
   ) async {
     final quote = state.quote;
     if (quote == null) {
-      emit(state.copyWith(
-        submitStatus: OrderSubmitStatus.error,
-        message: 'Chưa có dữ liệu giá của mã chứng khoán.',
-      ));
+      emit(
+        state.copyWith(
+          submitStatus: OrderSubmitStatus.error,
+          message: 'Chưa có dữ liệu giá của mã chứng khoán.',
+        ),
+      );
       return;
     }
 
-    final parsedPrice = Decimal.tryParse(event.priceInput.replaceAll(',', '').trim());
-    final parsedQty = int.tryParse(event.quantityInput.replaceAll(',', '').trim());
+    final parsedPrice = Decimal.tryParse(
+      event.priceInput.replaceAll(',', '').trim(),
+    );
+    final parsedQty = int.tryParse(
+      event.quantityInput.replaceAll(',', '').trim(),
+    );
     if (parsedPrice == null || parsedQty == null) {
-      emit(state.copyWith(
-        submitStatus: OrderSubmitStatus.error,
-        message: 'Giá hoặc khối lượng không đúng định dạng số.',
-      ));
+      emit(
+        state.copyWith(
+          submitStatus: OrderSubmitStatus.error,
+          message: 'Giá hoặc khối lượng không đúng định dạng số.',
+        ),
+      );
       return;
     }
 
@@ -286,17 +288,21 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
           isSaveVerify: true,
         );
       } else {
-        emit(state.copyWith(
-          submitStatus: OrderSubmitStatus.awaitingOtp,
-          pendingCommand: command,
-          pendingPrecheck: precheck,
-        ));
+        emit(
+          state.copyWith(
+            submitStatus: OrderSubmitStatus.awaitingOtp,
+            pendingCommand: command,
+            pendingPrecheck: precheck,
+          ),
+        );
       }
     } on AppFailure catch (e) {
-      emit(state.copyWith(
-        submitStatus: OrderSubmitStatus.error,
-        message: e.message,
-      ));
+      emit(
+        state.copyWith(
+          submitStatus: OrderSubmitStatus.error,
+          message: e.message,
+        ),
+      );
     }
   }
 
@@ -318,10 +324,9 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
   }
 
   void _onOtpCancelled(OrderOtpCancelled event, Emitter<OrderState> emit) {
-    emit(state.copyWith(
-      submitStatus: OrderSubmitStatus.idle,
-      clearPending: true,
-    ));
+    emit(
+      state.copyWith(submitStatus: OrderSubmitStatus.idle, clearPending: true),
+    );
   }
 
   Future<void> _executeCreateOrder({
@@ -348,18 +353,22 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
           ? state.buyingPower - cost.totalRequired
           : state.buyingPower;
 
-      emit(state.copyWith(
-        submitStatus: OrderSubmitStatus.success,
-        orders: [created, ...state.orders],
-        buyingPower: nextBuyingPower,
-        clearPending: true,
-        message: 'Đã gửi lệnh ${created.orderId} (${created.symbol})',
-      ));
+      emit(
+        state.copyWith(
+          submitStatus: OrderSubmitStatus.success,
+          orders: [created, ...state.orders],
+          buyingPower: nextBuyingPower,
+          clearPending: true,
+          message: 'Đã gửi lệnh ${created.orderId} (${created.symbol})',
+        ),
+      );
     } on AppFailure catch (e) {
-      emit(state.copyWith(
-        submitStatus: OrderSubmitStatus.error,
-        message: e.message,
-      ));
+      emit(
+        state.copyWith(
+          submitStatus: OrderSubmitStatus.error,
+          message: e.message,
+        ),
+      );
     }
   }
 

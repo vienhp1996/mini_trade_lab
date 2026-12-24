@@ -2,13 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/cupertino.dart';
+
 /// Trạng thái kết nối của Socket Client.
-enum SocketConnectionState {
-  disconnected,
-  connecting,
-  connected,
-  reconnecting,
-}
+enum SocketConnectionState { disconnected, connecting, connected, reconnecting }
 
 /// Hợp đồng giao tiếp Socket để dễ thay thế bằng Sails.js Socket.IO thật sau này.
 abstract interface class TradeSocketClient {
@@ -71,14 +68,12 @@ class _SeedInstrument {
 /// - `InstrumentPriceMessage`: `Id`, `EX`, `RE`, `CL`, `FL`, `CP`, `CH`, `CHP`, `CV`, `B1..B3`, `S1..S3`
 /// - `OrderBookMessage`: `Symbol`, `Levels` (10 bước mua/bán)
 class MockSailsSocketClient implements TradeSocketClient {
-  MockSailsSocketClient({int initialTicksPerSecond = 25})
-      : _ticksPerSecond = initialTicksPerSecond {
+  MockSailsSocketClient({int initialTicksPerSecond = 25}) : _ticksPerSecond = initialTicksPerSecond {
     _seedInstruments();
   }
 
   final _random = Random(42);
-  final _connectionController =
-      StreamController<SocketConnectionState>.broadcast();
+  final _connectionController = StreamController<SocketConnectionState>.broadcast();
   final _eventController = StreamController<Map<String, dynamic>>.broadcast();
 
   final Map<String, _SeedInstrument> _instruments = {};
@@ -91,8 +86,7 @@ class MockSailsSocketClient implements TradeSocketClient {
   int _ticksPerSecond;
 
   @override
-  Stream<SocketConnectionState> get connectionStateStream =>
-      _connectionController.stream;
+  Stream<SocketConnectionState> get connectionStateStream => _connectionController.stream;
 
   @override
   SocketConnectionState get currentState => _state;
@@ -108,6 +102,7 @@ class MockSailsSocketClient implements TradeSocketClient {
 
   void _setState(SocketConnectionState next) {
     _state = next;
+    debugPrint('next: ${next.toString()}');
     if (!_connectionController.isClosed) {
       _connectionController.add(next);
     }
@@ -144,9 +139,7 @@ class MockSailsSocketClient implements TradeSocketClient {
   }
 
   @override
-  Future<void> simulateDisconnect({
-    Duration duration = const Duration(seconds: 3),
-  }) async {
+  Future<void> simulateDisconnect({Duration duration = const Duration(seconds: 3)}) async {
     _tickTimer?.cancel();
     _reconnectTimer?.cancel();
     // Giả lập phía server giải phóng toàn bộ room của phiên cũ khi rớt mạng.
@@ -172,10 +165,7 @@ class MockSailsSocketClient implements TradeSocketClient {
     _eventController.add({
       't': 'logout',
       'a': 'force',
-      'd': {
-        'MSGTYPE': 'SIGN_IN_ELSEWHERE',
-        'message_vi': 'Tài khoản của bạn đã đăng nhập trên một thiết bị khác.',
-      },
+      'd': {'MSGTYPE': 'SIGN_IN_ELSEWHERE', 'message_vi': 'Tài khoản của bạn đã đăng nhập trên một thiết bị khác.'},
     });
   }
 
@@ -191,11 +181,7 @@ class MockSailsSocketClient implements TradeSocketClient {
   void pushOrderEvent(Map<String, dynamic> orderPayload) {
     if (_eventController.isClosed) return;
     if (!_serverSubscribedTopics.contains('OD')) return;
-    _eventController.add({
-      't': 'OD',
-      'a': 'update',
-      'd': orderPayload,
-    });
+    _eventController.add({'t': 'OD', 'a': 'update', 'd': orderPayload});
   }
 
   @override
@@ -207,12 +193,7 @@ class MockSailsSocketClient implements TradeSocketClient {
       final symbol = i < base.length ? item.symbol : '${item.symbol}${i ~/ base.length}';
       list.add(_buildInstrumentPayload(item, overrideSymbol: symbol));
     }
-    return jsonEncode({
-      's': 'OK',
-      'ec': '0',
-      'em': '',
-      'd': list,
-    });
+    return jsonEncode({'s': 'OK', 'ec': '0', 'em': '', 'd': list});
   }
 
   void _restartTickTimer() {
@@ -233,21 +214,13 @@ class MockSailsSocketClient implements TradeSocketClient {
       if (inst != null) {
         final payload = _buildInstrumentPayload(inst);
         _lastInstrumentPayloads[symbol] = payload;
-        _eventController.add({
-          't': topic,
-          'a': 'snapshot',
-          'd': payload,
-        });
+        _eventController.add({'t': topic, 'a': 'snapshot', 'd': payload});
       }
     } else if (topic.startsWith('o10:')) {
       final symbol = topic.substring(4);
       final inst = _instruments[symbol];
       if (inst != null) {
-        _eventController.add({
-          't': topic,
-          'a': 'snapshot',
-          'd': _buildOrderBookPayload(inst),
-        });
+        _eventController.add({'t': topic, 'a': 'snapshot', 'd': _buildOrderBookPayload(inst)});
       }
     }
   }
@@ -268,52 +241,34 @@ class MockSailsSocketClient implements TradeSocketClient {
       // để dễ quan sát Equatable chặn rebuild thừa trên log console.
       final previous = _lastInstrumentPayloads[symbol];
       if (previous != null && _random.nextDouble() < 0.3) {
-        _eventController.add({
-          't': topic,
-          'a': 'tick',
-          'd': Map<String, dynamic>.from(previous),
-        });
+        _eventController.add({'t': topic, 'a': 'tick', 'd': Map<String, dynamic>.from(previous)});
         return;
       }
 
       _mutateInstrumentPrice(inst);
       final payload = _buildInstrumentPayload(inst);
       _lastInstrumentPayloads[symbol] = payload;
-      _eventController.add({
-        't': topic,
-        'a': 'tick',
-        'd': payload,
-      });
+      _eventController.add({'t': topic, 'a': 'tick', 'd': payload});
     } else if (topic.startsWith('o10:')) {
       final inst = _instruments[topic.substring(4)];
       if (inst == null) return;
       _mutateInstrumentPrice(inst);
-      _eventController.add({
-        't': topic,
-        'a': 'tick',
-        'd': _buildOrderBookPayload(inst),
-      });
+      _eventController.add({'t': topic, 'a': 'tick', 'd': _buildOrderBookPayload(inst)});
     }
   }
 
   void _mutateInstrumentPrice(_SeedInstrument inst) {
     final step = _tickSize(inst.exchange, inst.currentPrice);
     final deltaSteps = _random.nextInt(5) - 2; // -2 .. +2 bước giá
-    final nextPrice = (inst.currentPrice + deltaSteps * step)
-        .clamp(inst.floorPrice, inst.ceilingPrice);
+    final nextPrice = (inst.currentPrice + deltaSteps * step).clamp(inst.floorPrice, inst.ceilingPrice);
     inst.currentPrice = nextPrice;
     inst.totalVolume += (_random.nextInt(30) + 1) * 100;
   }
 
-  Map<String, dynamic> _buildInstrumentPayload(
-    _SeedInstrument inst, {
-    String? overrideSymbol,
-  }) {
+  Map<String, dynamic> _buildInstrumentPayload(_SeedInstrument inst, {String? overrideSymbol}) {
     final step = _tickSize(inst.exchange, inst.currentPrice);
     final change = inst.currentPrice - inst.refPrice;
-    final changePct = inst.refPrice == 0
-        ? 0.0
-        : double.parse(((change / inst.refPrice) * 100).toStringAsFixed(2));
+    final changePct = inst.refPrice == 0 ? 0.0 : double.parse(((change / inst.refPrice) * 100).toStringAsFixed(2));
     return {
       'Id': overrideSymbol ?? inst.symbol,
       'EX': inst.exchange,
@@ -345,10 +300,8 @@ class MockSailsSocketClient implements TradeSocketClient {
     var cumBuy = 0;
     var cumSell = 0;
     for (var i = 0; i < 10; i++) {
-      final buyPrice = (inst.currentPrice - step * i)
-          .clamp(inst.floorPrice, inst.ceilingPrice);
-      final sellPrice = (inst.currentPrice + step * (i + 1))
-          .clamp(inst.floorPrice, inst.ceilingPrice);
+      final buyPrice = (inst.currentPrice - step * i).clamp(inst.floorPrice, inst.ceilingPrice);
+      final sellPrice = (inst.currentPrice + step * (i + 1)).clamp(inst.floorPrice, inst.ceilingPrice);
       final buyQty = (_random.nextInt(120) + 5) * 100;
       final sellQty = (_random.nextInt(120) + 5) * 100;
       cumBuy += buyQty;
@@ -363,10 +316,7 @@ class MockSailsSocketClient implements TradeSocketClient {
         'CumulativeSellVolume': cumSell,
       });
     }
-    return {
-      'Symbol': inst.symbol,
-      'Levels': levels,
-    };
+    return {'Symbol': inst.symbol, 'Levels': levels};
   }
 
   int _tickSize(String exchange, int price) {

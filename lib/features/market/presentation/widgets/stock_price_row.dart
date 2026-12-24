@@ -13,12 +13,7 @@ import 'package:mini_trade_lab/features/market/domain/repositories/market_reposi
 ///   mã cuộn khỏi màn hình tự `dispose` -> tự `release` ref-count -> tự `unsubscribe`).
 /// - Bọc [RepaintBoundary] để khi ô giá nháy màu nền, Flutter không repaint cả trang.
 class StockPriceRow extends StatefulWidget {
-  const StockPriceRow({
-    super.key,
-    required this.initialQuote,
-    required this.repository,
-    required this.onTap,
-  });
+  const StockPriceRow({super.key, required this.initialQuote, required this.repository, required this.onTap});
 
   final StockQuote initialQuote;
   final MarketRepository repository;
@@ -68,13 +63,6 @@ class _StockPriceRowState extends State<StockPriceRow> {
       // Nhờ StockQuote extends Equatable, `==` so sánh giá trị toàn bộ props.
       if (next == _quote) {
         _skippedCount++;
-        if (kDebugMode) {
-          debugPrint(
-            '[Equatable][StockPriceRow][${next.symbol}] SKIP rebuild '
-            '(trùng toàn bộ props) | skip=$_skippedCount rebuild=$_rebuiltCount total=$_receivedCount '
-            '| giá=${next.matchPrice} KL=${next.totalVolume}',
-          );
-        }
         return;
       }
 
@@ -91,21 +79,15 @@ class _StockPriceRowState extends State<StockPriceRow> {
           diffs.add('totalVol:${_quote.totalVolume}->${next.totalVolume}');
         }
         final hiddenDiffs = <String>[];
-        if (next.bestBidPrice != _quote.bestBidPrice ||
-            next.bestBidVolume != _quote.bestBidVolume) {
+        if (next.bestBidPrice != _quote.bestBidPrice || next.bestBidVolume != _quote.bestBidVolume) {
           hiddenDiffs.add('bestBid');
         }
-        if (next.bestAskPrice != _quote.bestAskPrice ||
-            next.bestAskVolume != _quote.bestAskVolume) {
+        if (next.bestAskPrice != _quote.bestAskPrice || next.bestAskVolume != _quote.bestAskVolume) {
           hiddenDiffs.add('bestAsk');
         }
         final reason = diffs.isNotEmpty
             ? diffs.join(', ')
             : 'chỉ đổi field ẩn trên dòng này (${hiddenDiffs.join(', ')})';
-        debugPrint(
-          '[Equatable][StockPriceRow][${next.symbol}] REBUILD '
-          '($reason) | skip=$_skippedCount rebuild=$_rebuiltCount total=$_receivedCount',
-        );
       }
 
       final prevPrice = _quote.matchPrice;
@@ -180,18 +162,11 @@ class _StockPriceRowState extends State<StockPriceRow> {
                   children: [
                     Text(
                       _quote.symbol,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                        color: matchColor,
-                      ),
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: matchColor),
                     ),
                     Text(
                       '${_quote.exchange} · TC ${_formatPriceThousands(_quote.refPrice)}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            fontSize: 11,
-                            color: Colors.grey,
-                          ),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 11, color: Colors.grey),
                     ),
                   ],
                 ),
@@ -237,10 +212,7 @@ class _StockPriceRowState extends State<StockPriceRow> {
                 child: Text(
                   _volFmt.format(_quote.totalVolume),
                   textAlign: TextAlign.right,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
+                  style: const TextStyle(fontSize: 13, fontFeatures: [FontFeature.tabularFigures()]),
                 ),
               ),
             ],

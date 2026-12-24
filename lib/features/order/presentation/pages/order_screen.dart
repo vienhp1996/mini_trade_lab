@@ -35,85 +35,21 @@ class _OrderScreenState extends State<OrderScreen> {
 
   Future<void> _showOtpBottomSheet(BuildContext context) async {
     final bloc = context.read<OrderBloc>();
-    final pinController = TextEditingController();
-    var isSaveVerify = false;
 
-    final confirmed = await showModalBottomSheet<bool>(
+    final result = await showModalBottomSheet<_OtpSheetResult>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetCtx) {
-        return StatefulBuilder(
-          builder: (sheetCtx, setSheetState) {
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                20,
-                16,
-                MediaQuery.of(sheetCtx).viewInsets.bottom + 20,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Xác thực SmartOTP / PIN (Bước 2)',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Nhập mã PIN mẫu: ${MockOrderRepository.demoPin}',
-                    style: TextStyle(color: Colors.grey, fontSize: 13),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: pinController,
-                    keyboardType: TextInputType.number,
-                    maxLength: 6,
-                    obscureText: true,
-                    autofocus: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Mã PIN / SmartOTP (6 số)',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: isSaveVerify,
-                    onChanged: (v) =>
-                        setSheetState(() => isSaveVerify = v ?? false),
-                    title: const Text('Lưu xác thực cho phiên giao dịch (isSaveVerify)'),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => Navigator.of(sheetCtx).pop(false),
-                          child: const Text('Quay lại'),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: () => Navigator.of(sheetCtx).pop(true),
-                          child: const Text('Xác nhận lệnh'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => const _OtpBottomSheet(),
     );
 
-    final pin = pinController.text;
-    pinController.dispose();
-
-    if (confirmed == true) {
-      bloc.add(OrderOtpConfirmed(otpCode: pin, isSaveVerify: isSaveVerify));
+    if (bloc.isClosed) return;
+    if (result != null) {
+      bloc.add(
+        OrderOtpConfirmed(
+          otpCode: result.otpCode,
+          isSaveVerify: result.isSaveVerify,
+        ),
+      );
     } else {
       bloc.add(const OrderOtpCancelled());
     }
@@ -507,6 +443,104 @@ class _OrderBookSection extends StatelessWidget {
             }),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _OtpSheetResult {
+  const _OtpSheetResult({
+    required this.otpCode,
+    required this.isSaveVerify,
+  });
+
+  final String otpCode;
+  final bool isSaveVerify;
+}
+
+/// Bottom sheet riêng dạng [StatefulWidget] để [TextEditingController] chỉ bị
+/// dispose khi route đã đóng xong animation và widget thực sự unmount.
+class _OtpBottomSheet extends StatefulWidget {
+  const _OtpBottomSheet();
+
+  @override
+  State<_OtpBottomSheet> createState() => _OtpBottomSheetState();
+}
+
+class _OtpBottomSheetState extends State<_OtpBottomSheet> {
+  final _pinController = TextEditingController();
+  bool _isSaveVerify = false;
+
+  @override
+  void dispose() {
+    _pinController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        20,
+        16,
+        MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Xác thực SmartOTP / PIN (Bước 2)',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Nhập mã PIN mẫu: ${MockOrderRepository.demoPin}',
+            style: TextStyle(color: Colors.grey, fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _pinController,
+            keyboardType: TextInputType.number,
+            maxLength: 6,
+            obscureText: true,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Mã PIN / SmartOTP (6 số)',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _isSaveVerify,
+            onChanged: (v) => setState(() => _isSaveVerify = v ?? false),
+            title: const Text('Lưu xác thực cho phiên giao dịch (isSaveVerify)'),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Quay lại'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => Navigator.of(context).pop(
+                    _OtpSheetResult(
+                      otpCode: _pinController.text,
+                      isSaveVerify: _isSaveVerify,
+                    ),
+                  ),
+                  child: const Text('Xác nhận lệnh'),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

@@ -60,12 +60,14 @@ class MarketState extends Equatable {
   /// Danh sách sau khi áp bộ lọc sàn & tìm kiếm.
   List<StockQuote> get visibleQuotes {
     final q = searchQuery.trim().toUpperCase();
-    return allQuotes.where((item) {
-      final matchExchange =
-          exchangeFilter == 'ALL' || item.exchange == exchangeFilter;
-      final matchQuery = q.isEmpty || item.symbol.contains(q);
-      return matchExchange && matchQuery;
-    }).toList(growable: false);
+    return allQuotes
+        .where((item) {
+          final matchExchange =
+              exchangeFilter == 'ALL' || item.exchange == exchangeFilter;
+          final matchQuery = q.isEmpty || item.symbol.contains(q);
+          return matchExchange && matchQuery;
+        })
+        .toList(growable: false);
   }
 
   MarketState copyWith({
@@ -86,12 +88,12 @@ class MarketState extends Equatable {
 
   @override
   List<Object?> get props => [
-        status,
-        allQuotes,
-        exchangeFilter,
-        searchQuery,
-        errorMessage,
-      ];
+    status,
+    allQuotes,
+    exchangeFilter,
+    searchQuery,
+    errorMessage,
+  ];
 }
 
 /// BLoC quản lý danh sách mã hiển thị trên Bảng giá.
@@ -114,12 +116,16 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
       final quotes = await _repository.fetchInitialQuotes(count: event.count);
       emit(state.copyWith(status: MarketStatus.ready, allQuotes: quotes));
     } on AppFailure catch (e) {
-      emit(state.copyWith(status: MarketStatus.failure, errorMessage: e.message));
+      emit(
+        state.copyWith(status: MarketStatus.failure, errorMessage: e.message),
+      );
     } catch (e) {
-      emit(state.copyWith(
-        status: MarketStatus.failure,
-        errorMessage: 'Không thể tải bảng giá: $e',
-      ));
+      emit(
+        state.copyWith(
+          status: MarketStatus.failure,
+          errorMessage: 'Không thể tải bảng giá: $e',
+        ),
+      );
     }
   }
 
@@ -128,40 +134,11 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
     Emitter<MarketState> emit,
   ) {
     final nextState = state.copyWith(exchangeFilter: event.exchange);
-    if (kDebugMode) {
-      if (nextState == state) {
-        debugPrint(
-          '[Equatable][MarketBloc] SKIP emit '
-          '(exchangeFilter="${event.exchange}" trùng state cũ)',
-        );
-      } else {
-        debugPrint(
-          '[Equatable][MarketBloc] EMIT state mới '
-          '(exchangeFilter: "${state.exchangeFilter}" -> "${event.exchange}")',
-        );
-      }
-    }
     emit(nextState);
   }
 
-  void _onSearchChanged(
-    MarketSearchChanged event,
-    Emitter<MarketState> emit,
-  ) {
+  void _onSearchChanged(MarketSearchChanged event, Emitter<MarketState> emit) {
     final nextState = state.copyWith(searchQuery: event.query);
-    if (kDebugMode) {
-      if (nextState == state) {
-        debugPrint(
-          '[Equatable][MarketBloc] SKIP emit '
-          '(searchQuery="${event.query}" trùng state cũ)',
-        );
-      } else {
-        debugPrint(
-          '[Equatable][MarketBloc] EMIT state mới '
-          '(searchQuery: "${state.searchQuery}" -> "${event.query}")',
-        );
-      }
-    }
     emit(nextState);
   }
 }
